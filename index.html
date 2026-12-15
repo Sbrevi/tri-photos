@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tri de photos</title>
+  <meta name="description" content="Repérez les doublons et quasi-doublons de vos photos, directement dans le navigateur.">
+  <!-- Compatibilité « Ajouter à l'écran d'accueil » (iOS) -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tri photos">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#00857c" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="icon" type="image/png" href="icon.png">
+  <style>
+    /* ----- Thème : clair par défaut, sombre via prefers-color-scheme ----- */
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --text: #1d1d1f;
+      --muted: #6e6e73;
+      --line: #d8d8dc;
+      --accent: #00857c;
+      --accent-text: #ffffff;
+      --warn-bg: #fff4e0;
+      --warn: #8a5300;
+      --danger: #b3261e;
+      --radius: 12px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000;
+        --card: #1c1c1e;
+        --text: #f5f5f7;
+        --muted: #a1a1a6;
+        --line: #38383a;
+        --accent: #2fb8ae;
+        --accent-text: #00211e;
+        --warn-bg: #3a2a0b;
+        --warn: #ffd28a;
+        --danger: #ff6961;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: env(safe-area-inset-top) env(safe-area-inset-right)
+               env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    main, .app-header { max-width: 520px; margin: 0 auto; padding: 0 12px; }
+    .app-header { padding-top: 16px; }
+    h1 { font-size: 24px; margin: 0 0 4px; }
+    h2 { font-size: 18px; margin: 0 0 10px; }
+    h3 { font-size: 16px; margin: 0 0 4px; }
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+    .card {
+      background: var(--card); border-radius: var(--radius);
+      padding: 14px; margin: 12px 0;
+    }
+    /* ----- Boutons : hauteur minimale 44 px ----- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 44px; padding: 0 16px; margin: 4px 0;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: var(--card); color: var(--text);
+      font: inherit; font-weight: 600; cursor: pointer; text-align: center;
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+    .btn.danger { color: var(--danger); }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .block { display: flex; width: 100%; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    select {
+      min-height: 44px; flex: 1; font: inherit; padding: 0 10px;
+      border-radius: 10px; border: 1px solid var(--line);
+      background: var(--card); color: var(--text);
+    }
+    input[type=range] { width: 100%; height: 44px; accent-color: var(--accent); }
+    .field { margin: 10px 0; }
+    .field label { display: block; font-weight: 600; margin-bottom: 4px; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px;
+      opacity: 0; overflow: hidden; clip: rect(0 0 0 0);
+    }
+    progress { width: 100%; height: 12px; accent-color: var(--accent); }
+    .message {
+      padding: 10px; border-radius: 10px; margin: 8px 0;
+      background: var(--line);
+    }
+    .message.warn { background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+    .message.error { color: var(--danger); }
+    .notice {
+      background: var(--warn-bg); color: var(--warn);
+      padding: 10px; border-radius: 10px; font-weight: 600;
+    }
+    .badge {
+      display: inline-block; font-size: 13px; font-weight: 600;
+      background: var(--line); border-radius: 999px;
+      padding: 2px 8px; margin-left: 6px; vertical-align: middle;
+    }
+    /* ----- Groupes et membres ----- */
+    .group { border-top: 1px solid var(--line); padding: 12px 0; }
+    .group:first-child { border-top: none; padding-top: 0; }
+    .member {
+      display: grid; grid-template-columns: 96px 1fr; gap: 10px;
+      padding: 10px 0; border-top: 1px solid var(--line);
+    }
+    .member.removed .thumb { opacity: .4; }
+    .thumb {
+      width: 96px; height: 96px; object-fit: cover;
+      border-radius: 8px; background: var(--line);
+    }
+    .check {
+      display: flex; align-items: center; gap: 10px;
+      min-height: 44px; font-weight: 600;
+    }
+    .check input { width: 24px; height: 24px; accent-color: var(--accent); }
+    .name { overflow-wrap: anywhere; font-weight: 600; margin: 0; }
+    p { margin: 2px 0; }
+    /* ----- Grille de toutes les photos (3 colonnes) ----- */
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .tile { margin: 0; min-width: 0; }
+    .tile img {
+      width: 100%; aspect-ratio: 1; object-fit: cover;
+      border-radius: 8px; display: block; background: var(--line);
+    }
+    .tile p {
+      font-size: 11px; color: var(--muted);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    /* ----- Listes (à supprimer / conservées) ----- */
+    .list-item {
+      display: grid; grid-template-columns: 64px 1fr; gap: 10px;
+      padding: 8px 0; border-top: 1px solid var(--line); align-items: center;
+    }
+    .list-item img {
+      width: 64px; height: 64px; object-fit: cover;
+      border-radius: 8px; background: var(--line);
+    }
+    details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <h1>Tri de photos</h1>
+    <p class="muted small">Analyse 100 % locale : vos photos ne quittent pas l'appareil.</p>
+  </header>
+  <main>
+    <!-- 1. Import -->
+    <section class="card" aria-labelledby="import-title">
+      <h2 id="import-title">1. Importer</h2>
+      <label class="btn primary block" for="file-input">Choisir des photos</label>
+      <input id="file-input" type="file" accept="image/*" multiple class="sr-only">
+      <p class="muted small">Maximum 500 photos par session. Traitement par lots de 10.</p>
+      <div id="progress-box" hidden>
+        <progress id="progress" max="1" value="0"></progress>
+        <p id="progress-text" class="small" role="status"></p>
+      </div>
+      <div id="messages" aria-live="polite"></div>
+    </section>
+    <!-- 2. Réglages (sauvegardés localement) -->
+    <section class="card" aria-labelledby="settings-title">
+      <h2 id="settings-title">2. Réglages</h2>
+      <div class="field">
+        <label for="sort-key">Trier par</label>
+        <div class="row">
+          <select id="sort-key">
+            <option value="date">Date de prise de vue</option>
+            <option value="size">Taille du fichier</option>
+            <option value="name">Nom</option>
+          </select>
+          <button id="sort-dir" class="btn" type="button">Croissant ↑</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="threshold">
+          Similarité minimale : <output id="threshold-value" for="threshold">90</output> %
+        </label>
+        <input id="threshold" type="range" min="80" max="100" step="1" value="90">
+        <p id="threshold-hint" class="small muted"></p>
+      </div>
+    </section>
+    <!-- Résultats -->
+    <div id="results" hidden>
+      <!-- 3. Résumé -->
+      <section class="card" aria-labelledby="summary-title">
+        <h2 id="summary-title">3. Résumé</h2>
+        <p id="summary"></p>
+        <p id="date-source" class="small muted"></p>
+      </section>
+      <!-- 4. Groupes de doublons -->
+      <section class="card" aria-labelledby="groups-title">
+        <h2 id="groups-title">4. Groupes de doublons <span id="group-count" class="badge">0</span></h2>
+        <div id="groups"></div>
+      </section>
+      <!-- Toutes les photos, dans l'ordre de tri -->
+      <section class="card" aria-labelledby="all-title">
+        <h2 id="all-title">Toutes les photos</h2>
+        <div id="all-photos" class="grid"></div>
+      </section>
+      <!-- 5. Liste à supprimer -->
+      <section class="card" aria-labelledby="removal-title">
+        <h2 id="removal-title">5. Photos à supprimer <span id="removal-count" class="badge">0</span></h2>
+        <p class="notice">Pour supprimer ces photos, ouvrez Photos, sélectionnez-les et supprimez-les.</p>
+        <p class="small muted">Cette page ne peut pas supprimer de photos de votre photothèque iOS.</p>
+        <button id="export-csv" class="btn primary block" type="button">Télécharger la liste (CSV)</button>
+        <div id="removal-list"></div>
+      </section>
+      <!-- 6. Photos conservées -->
+      <section class="card" aria-labelledby="kept-title">
+        <h2 id="kept-title">6. Photos conservées <span id="kept-count" class="badge">0</span></h2>
+        <p class="small muted">iOS ne permet pas le téléchargement en lot : les fichiers sont téléchargés un par un.</p>
+        <button id="download-kept" class="btn block" type="button">Télécharger les conservées, une par une</button>
+        <details>
+          <summary>Afficher la liste</summary>
+          <div id="kept-list"></div>
+        </details>
+      </section>
+      <!-- Erreurs -->
+      <section class="card" id="errors-box" hidden aria-labelledby="errors-title">
+        <h2 id="errors-title">Images ignorées</h2>
+        <ul id="errors-list" class="small"></ul>
+      </section>
+      <section class="card">
+        <button id="reset" class="btn danger block" type="button">Tout réinitialiser</button>
+      </section>
+    </div>
+  </main>
+  <script src="app.js" defer></script>
+</body>
+</html>

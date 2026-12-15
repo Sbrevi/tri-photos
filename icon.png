@@ -1,0 +1,32 @@
+# generate_icon.py : génère icon.png (512 x 512) sans dépendance externe
+import struct
+import zlib
+N = 512
+BG = (0, 133, 124)      # accent teal
+WHITE = (255, 255, 255)
+def inside(x, y, x0, y0, x1, y1):
+    return x0 <= x < x1 and y0 <= y < y1
+def pixel(x, y):
+    # Premier cadre : plein
+    if inside(x, y, 110, 170, 340, 370):
+        return WHITE
+    # Second cadre : contour seulement, décalé vers le haut-droite
+    if inside(x, y, 172, 110, 402, 310) and not inside(x, y, 184, 122, 390, 298):
+        return WHITE
+    return BG
+raw = bytearray()
+for y in range(N):
+    raw.append(0)  # filtre PNG « None »
+    for x in range(N):
+        raw.extend(pixel(x, y))
+def chunk(tag, data):
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+png = (
+    b"\x89PNG\r\n\x1a\n"
+    + chunk(b"IHDR", struct.pack(">IIBBBBB", N, N, 8, 2, 0, 0, 0))  # RGB, 8 bits
+    + chunk(b"IDAT", zlib.compress(bytes(raw), 9))
+    + chunk(b"IEND", b"")
+)
+with open("icon.png", "wb") as f:
+    f.write(png)
+print("icon.png écrit")
